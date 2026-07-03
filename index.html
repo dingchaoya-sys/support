@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SOLA学園 留学生支援システム V3.0 Supabase版</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--main:#0f5fa8;--sub:#eaf4ff;--dark:#1f2937;--red:#dc2626;--yellow:#f59e0b;--green:#16a34a;--gray:#6b7280;--line:#e5e7eb;--bg:#f5f7fb;--purple:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;background:var(--bg);color:var(--dark)}
+header{background:linear-gradient(135deg,#0f5fa8,#1d9bd1);color:#fff;padding:22px 18px}header h1{margin:0;font-size:25px}header p{margin:6px 0 0;opacity:.95}.wrap{max-width:1200px;margin:auto;padding:18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tab{border:0;padding:11px 16px;border-radius:999px;background:#fff;box-shadow:0 1px 4px #0001;cursor:pointer;font-weight:700}.tab.active{background:var(--main);color:#fff}
+.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #00000012}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.menu{border:1px solid var(--line);border-radius:16px;padding:18px;cursor:pointer;background:#fff;transition:.15s}.menu:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0001}.menu b{display:block;font-size:18px;margin-bottom:8px}.menu span{color:var(--gray);font-size:14px}
+label{display:block;font-weight:700;margin:12px 0 6px}input,select,textarea{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;background:#fff}textarea{min-height:90px}.btn{border:0;background:var(--main);color:#fff;border-radius:12px;padding:12px 17px;font-weight:700;cursor:pointer;margin:8px 6px 0 0}.btn.gray{background:#6b7280}.btn.green{background:var(--green)}.btn.red{background:var(--red)}.btn.yellow{background:var(--yellow);color:#111}.btn.purple{background:var(--purple)}.hidden{display:none!important}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}th,td{border-bottom:1px solid var(--line);padding:10px;text-align:left;font-size:14px;vertical-align:top}th{background:#f3f4f6}.pill{display:inline-block;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:700}.p-red{background:#fee2e2;color:#991b1b}.p-yellow{background:#fef3c7;color:#92400e}.p-green{background:#dcfce7;color:#166534}.p-blue{background:#dbeafe;color:#1e40af}.p-purple{background:#ede9fe;color:#5b21b6}.notice{background:#fff7ed;border-left:5px solid #f97316;padding:12px;border-radius:12px}.kpi{padding:16px;border-radius:16px;background:var(--sub)}.kpi strong{font-size:28px;display:block}.screen{font-size:58px;text-align:center;font-weight:900;color:var(--main);padding:32px}.small{font-size:13px;color:var(--gray)}.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.search{max-width:330px}.footer{color:#6b7280;text-align:center;padding:28px}.role{border-left:5px solid var(--main)}.statusbar{padding:10px 12px;border-radius:12px;background:#eef2ff}.dangerbox{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px;border-radius:12px}.okbox{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:10px;border-radius:12px}.config{font-family:ui-monospace,Consolas,monospace;background:#111827;color:#e5e7eb;padding:12px;border-radius:12px;overflow:auto}
+@media(max-width:850px){.grid,.grid2,.grid4{grid-template-columns:1fr}header h1{font-size:21px}.screen{font-size:42px}.wrap{padding:10px}th,td{font-size:12px;padding:8px}}
+@media print{.tabs,.btn,.no-print{display:none!important}.card{box-shadow:none;border:1px solid #ddd}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>SOLA学園 留学生支援システム V3.0</h1><p>Supabaseデータベース版｜留学生支援センター・キャリアセンター・総務課</p></div></header>
+<div class="wrap">
+  <div id="connectionStatus" class="statusbar no-print">接続確認中...</div>
+  <div class="tabs no-print">
+    <button class="tab active" onclick="showPage('student',this)">学生端</button>
+    <button class="tab" onclick="showPage('admin',this)">管理后台</button>
+    <button class="tab" onclick="showPage('call',this)">叫号画面</button>
+    <button class="tab" onclick="showPage('setup',this)">Supabase设定</button>
+  </div>
+
+  <section id="student" class="page">
+    <div class="card">
+      <h2>予約・申請メニュー</h2>
+      <p class="notice">留学生支援センターへの相談・申請は、原則予約制です。下記メニューから申請してください。</p>
+      <div class="grid" id="studentMenus"></div>
+    </div>
+    <div class="card hidden" id="formCard">
+      <h2 id="formTitle">申請フォーム</h2>
+      <form id="requestForm" onsubmit="submitRequest(event)">
+        <input type="hidden" id="category" />
+        <input type="hidden" id="department" />
+        <div class="grid2">
+          <div><label>氏名 / Name</label><input id="studentName" required placeholder="例：RAM THAPA" /></div>
+          <div><label>学籍番号</label><input id="studentNo" required placeholder="例：KB2026001" /></div>
+          <div><label>学科</label><select id="course" required><option value="">選択してください</option><option>国際ビジネス学科</option><option>ホテルマネジメント学科</option><option>経営情報学科</option><option>スポーツ健康学科</option><option>医療系学科</option><option>その他</option></select></div>
+          <div><label>学年</label><select id="grade"><option>1年</option><option>2年</option><option>3年</option><option>卒業生</option></select></div>
+          <div><label>国籍</label><select id="nationality"><option>ネパール</option><option>中国</option><option>ベトナム</option><option>バングラデシュ</option><option>ミャンマー</option><option>その他</option></select></div>
+          <div><label>電話番号</label><input id="phone" placeholder="070-xxxx-xxxx" /></div>
+          <div><label>メール</label><input id="email" type="email" placeholder="example@email.com" /></div>
+          <div><label>希望日</label><input id="preferredDate" type="date" required /></div>
+          <div><label>希望時間</label><select id="preferredTime" required><option>09:30</option><option>10:00</option><option>10:30</option><option>11:00</option><option>11:30</option><option>13:30</option><option>14:00</option><option>14:30</option><option>15:00</option><option>15:30</option><option>16:00</option></select></div>
+          <div><label>緊急度</label><select id="priority"><option value="normal">通常</option><option value="urgent">急ぎ</option><option value="high">重要</option></select></div>
+        </div>
+        <div id="dynamicFields"></div>
+        <label>相談・申請内容</label><textarea id="message" placeholder="できるだけ具体的に入力してください"></textarea>
+        <button class="btn green" type="submit">送信する</button><button class="btn gray" type="button" onclick="closeForm()">戻る</button>
+      </form>
+    </div>
+    <div class="card hidden" id="successCard"></div>
+  </section>
+
+  <section id="admin" class="page hidden">
+    <div class="card topbar"><div><h2>管理后台</h2><p class="small">Supabaseに保存された申請・予約データを管理します。</p></div><div><button class="btn" onclick="loadRequests()">更新</button><button class="btn green" onclick="exportCSV()">CSV出力</button></div></div>
+    <div class="grid4">
+      <div class="kpi"><span>全申請</span><strong id="kpiAll">0</strong></div>
+      <div class="kpi"><span>未対応</span><strong id="kpiNew">0</strong></div>
+      <div class="kpi"><span>本日予約</span><strong id="kpiToday">0</strong></div>
+      <div class="kpi"><span>緊急</span><strong id="kpiUrgent">0</strong></div>
+    </div>
+    <div class="tabs no-print">
+      <button class="tab active" onclick="setAdminFilter('all',this)">全部</button>
+      <button class="tab" onclick="setAdminFilter('留学生支援センター',this)">留学生支援センター</button>
+      <button class="tab" onclick="setAdminFilter('キャリアセンター',this)">キャリアセンター</button>
+      <button class="tab" onclick="setAdminFilter('総務課',this)">総務課</button>
+      <button class="tab" onclick="setAdminFilter('未対応',this)">未対応</button>
+    </div>
+    <div class="card"><input class="search" id="searchBox" oninput="renderAdmin()" placeholder="姓名・学籍番号・内容で検索" /></div>
+    <div class="card" style="overflow:auto"><table><thead><tr><th>受付番号</th><th>日時</th><th>学生</th><th>窓口</th><th>内容</th><th>状態</th><th>操作</th></tr></thead><tbody id="adminBody"></tbody></table></div>
+  </section>
+
+  <section id="call" class="page hidden">
+    <div class="card"><h2>番号呼出画面</h2><p class="small">受付番号を入力して、窓口前の画面に表示できます。</p><input id="callNo" placeholder="例：SOLA-20260703-001" /><button class="btn" onclick="setCallNumber()">表示</button><button class="btn gray" onclick="clearCallNumber()">クリア</button></div>
+    <div class="card"><h2 style="text-align:center">現在办理中</h2><div class="screen" id="callScreen">---</div><p style="text-align:center">番号の学生は窓口までお越しください。</p></div>
+  </section>
+
+  <section id="setup" class="page hidden">
+    <div class="card"><h2>Supabase设定</h2><p>1. SupabaseでSQLを実行します。2. 下のURLとanon keyを書き換えます。3. HTMLをサーバーにアップロードします。</p><div class="dangerbox">注意：このHTMLの上部にある <b>SUPABASE_URL</b> と <b>SUPABASE_ANON_KEY</b> を自分のSupabase情報に変更してください。</div><h3>現在の接続設定</h3><pre class="config" id="configText"></pre><h3>必要なテーブル</h3><p>requests / support_students / tuition_records / vehicle_records / app_settings</p></div>
+  </section>
+  <div class="footer">SOLA学園 留学生支援センター｜V3.0 Supabase版</div>
+</div>
+<script>
+// ====== ここを書き換えてください ======
+const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+// =====================================
+const supa = (SUPABASE_URL.includes('YOUR_') || SUPABASE_ANON_KEY.includes('YOUR_')) ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let requests = []; let adminFilter = 'all';
+const menus = [
+ {cat:'学費相談',dep:'留学生支援センター',icon:'💰',desc:'分割・延期・家計困難など'},
+ {cat:'学費確認',dep:'留学生支援センター',icon:'📊',desc:'納入状況・未納額の確認'},
+ {cat:'学費納入報告',dep:'留学生支援センター',icon:'🏦',desc:'振込後の報告・確認依頼'},
+ {cat:'在留資格更新相談',dep:'留学生支援センター',icon:'🛂',desc:'更新・資格変更・必要書類'},
+ {cat:'証明書申請',dep:'留学生支援センター',icon:'📄',desc:'在学・成績・出席証明書'},
+ {cat:'その他相談',dep:'留学生支援センター',icon:'💬',desc:'生活相談・学校相談'},
+ {cat:'就職相談',dep:'キャリアセンター',icon:'💼',desc:'就職活動・面接・企業紹介'},
+ {cat:'アルバイト相談',dep:'キャリアセンター',icon:'🧑‍🍳',desc:'アルバイト紹介・条件相談'},
+ {cat:'履歴書添削',dep:'キャリアセンター',icon:'📝',desc:'履歴書確認・修正予約'},
+ {cat:'自転車登録',dep:'総務課',icon:'🚲',desc:'自転車通学・駐輪場申請'},
+ {cat:'バイク登録',dep:'総務課',icon:'🏍',desc:'バイク通学・駐車場申請'},
+ {cat:'学校ラベル申請',dep:'総務課',icon:'🏷',desc:'車両ラベル発行・再発行'},
+ {cat:'自賠責保険確認',dep:'総務課',icon:'📑',desc:'保険期限確認・更新報告'}
+];
+function init(){document.getElementById('studentMenus').innerHTML=menus.map(m=>`<div class="menu" onclick="openForm('${m.cat}','${m.dep}')"><b>${m.icon} ${m.cat}</b><span>${m.dep}<br>${m.desc}</span></div>`).join('');document.getElementById('preferredDate').value=new Date().toISOString().slice(0,10);document.getElementById('configText').textContent=`SUPABASE_URL = ${SUPABASE_URL}\nSUPABASE_ANON_KEY = ${SUPABASE_ANON_KEY.slice(0,10)}...`;checkConnection();loadRequests();}
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');document.querySelectorAll('.tabs .tab').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');if(id==='admin')loadRequests();}
+async function checkConnection(){const el=document.getElementById('connectionStatus'); if(!supa){el.innerHTML='⚠ Supabase未設定：setup画面を確認してください。';el.className='statusbar dangerbox no-print';return;} try{const {error}=await supa.from('requests').select('id',{count:'exact',head:true}); if(error)throw error; el.innerHTML='✅ Supabase接続済み：データはクラウドに保存されます。';el.className='statusbar okbox no-print';}catch(e){el.innerHTML='⚠ Supabase接続エラー：SQL実行・URL・anon keyを確認してください。 '+e.message;el.className='statusbar dangerbox no-print';}}
+function openForm(cat,dep){document.getElementById('formCard').classList.remove('hidden');document.getElementById('successCard').classList.add('hidden');document.getElementById('formTitle').textContent=cat+'｜'+dep;document.getElementById('category').value=cat;document.getElementById('department').value=dep;renderDynamic(cat);document.getElementById('formCard').scrollIntoView({behavior:'smooth'});}
+function closeForm(){document.getElementById('formCard').classList.add('hidden');}
+function renderDynamic(cat){let html=''; if(cat.includes('学費')) html=`<div class="grid2"><div><label>学費区分</label><select id="extra1"><option>学費相談</option><option>学費確認</option><option>学費納入報告</option><option>分割納付相談</option><option>延期相談</option></select></div><div><label>金額（わかる場合）</label><input id="extra2" placeholder="例：200000円" /></div></div>`; else if(cat.includes('在留')) html=`<div class="grid2"><div><label>在留期限</label><input id="extra1" type="date" /></div><div><label>相談区分</label><select id="extra2"><option>在留更新</option><option>資格変更</option><option>資格外活動</option><option>書類確認</option></select></div></div>`; else if(cat.includes('自転車')) html=`<div class="grid2"><div><label>自転車の色</label><input id="extra1" placeholder="例：黒" /></div><div><label>防犯登録番号</label><input id="extra2" placeholder="わかる場合" /></div></div>`; else if(cat.includes('バイク')) html=`<div class="grid2"><div><label>ナンバー</label><input id="extra1" placeholder="例：沖縄 あ 1234" /></div><div><label>排気量 / 自賠責期限</label><input id="extra2" placeholder="例：50cc / 2027-03-31" /></div></div>`; else if(cat.includes('ラベル')) html=`<div class="grid2"><div><label>ラベル区分</label><select id="extra1"><option>新規発行</option><option>再発行</option><option>紛失</option></select></div><div><label>車両区分</label><select id="extra2"><option>自転車</option><option>バイク</option></select></div></div>`; else if(cat.includes('自賠責')) html=`<div class="grid2"><div><label>保険期限</label><input id="extra1" type="date" /></div><div><label>車両ナンバー</label><input id="extra2" /></div></div>`; else if(cat.includes('証明')) html=`<div class="grid2"><div><label>証明書種類</label><select id="extra1"><option>在学証明書</option><option>成績証明書</option><option>出席証明書</option><option>卒業見込証明書</option></select></div><div><label>使用目的</label><input id="extra2" placeholder="例：在留更新" /></div></div>`; else if(cat.includes('履歴')) html=`<div class="grid2"><div><label>希望内容</label><select id="extra1"><option>履歴書確認</option><option>志望動機作成</option><option>写真確認</option></select></div><div><label>提出予定日</label><input id="extra2" type="date" /></div></div>`; else html=`<div class="grid2"><div><label>相談区分</label><input id="extra1" placeholder="例：面接練習" /></div><div><label>希望言語</label><select id="extra2"><option>日本語</option><option>English</option><option>नेपाली</option><option>中文</option></select></div></div>`; document.getElementById('dynamicFields').innerHTML=html;}
+function makeNo(){const d=new Date();return 'SOLA-'+d.toISOString().slice(0,10).replaceAll('-','')+'-'+String(Math.floor(Math.random()*9000)+1000)}
+async function submitRequest(e){e.preventDefault(); const no=makeNo(); const data={受付番号:no, category:val('category'), department:val('department'), student_name:val('studentName'), student_no:val('studentNo'), course:val('course'), grade:val('grade'), nationality:val('nationality'), phone:val('phone'), email:val('email'), preferred_date:val('preferredDate'), preferred_time:val('preferredTime'), priority:val('priority'), extra1:val('extra1'), extra2:val('extra2'), message:val('message'), status:'未対応'}; if(!supa){saveLocal(data);showSuccess(data,'ローカル保存（Supabase未設定）');return;} const {error}=await supa.from('requests').insert(data); if(error){alert('送信エラー：'+error.message);return;} showSuccess(data,'送信完了'); e.target.reset(); document.getElementById('preferredDate').value=new Date().toISOString().slice(0,10); loadRequests();}
+function val(id){const el=document.getElementById(id);return el?el.value:''}
+function saveLocal(d){requests.unshift({...d,created_at:new Date().toISOString(),id:Date.now()});localStorage.setItem('sola_v3_requests',JSON.stringify(requests));}
+function showSuccess(d,msg){document.getElementById('formCard').classList.add('hidden');const el=document.getElementById('successCard');el.classList.remove('hidden');el.innerHTML=`<h2>✅ ${msg}</h2><p>受付番号：<b>${d.受付番号}</b></p><p>予約日時：${d.preferred_date} ${d.preferred_time}</p><p>窓口：${d.department}</p><button class="btn" onclick="window.print()">印刷</button>`;el.scrollIntoView({behavior:'smooth'});}
+async function loadRequests(){if(!supa){requests=JSON.parse(localStorage.getItem('sola_v3_requests')||'[]');renderAdmin();return;} const {data,error}=await supa.from('requests').select('*').order('created_at',{ascending:false}); if(error){console.warn(error);requests=[];}else requests=data||[];renderAdmin();}
+function setAdminFilter(f,btn){adminFilter=f;btn.parentElement.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderAdmin();}
+function renderAdmin(){const today=new Date().toISOString().slice(0,10);document.getElementById('kpiAll').textContent=requests.length;document.getElementById('kpiNew').textContent=requests.filter(r=>r.status==='未対応').length;document.getElementById('kpiToday').textContent=requests.filter(r=>r.preferred_date===today).length;document.getElementById('kpiUrgent').textContent=requests.filter(r=>r.priority==='urgent'||r.priority==='high').length;let q=(document.getElementById('searchBox')?.value||'').toLowerCase();let list=requests.filter(r=>{let ok=adminFilter==='all'||r.department===adminFilter||(adminFilter==='未対応'&&r.status==='未対応');let text=JSON.stringify(r).toLowerCase();return ok&&text.includes(q)});document.getElementById('adminBody').innerHTML=list.map(r=>`<tr><td><b>${r.受付番号||''}</b><br><span class="small">${(r.created_at||'').slice(0,16).replace('T',' ')}</span></td><td>${r.preferred_date||''}<br>${r.preferred_time||''}</td><td>${r.student_name||''}<br><span class="small">${r.student_no||''} / ${r.course||''}</span></td><td>${deptPill(r.department)}</td><td><b>${r.category||''}</b><br>${r.extra1||''} ${r.extra2||''}<br><span class="small">${r.message||''}</span></td><td>${statusPill(r.status)}<br>${priorityPill(r.priority)}</td><td><button class="btn green" onclick="updateStatus('${r.id}','対応中')">対応中</button><button class="btn" onclick="updateStatus('${r.id}','完了')">完了</button><button class="btn yellow" onclick="document.getElementById('callNo').value='${r.受付番号||''}';setCallNumber();showPage('call')">呼出</button></td></tr>`).join('')||'<tr><td colspan="7">データがありません</td></tr>';}
+function deptPill(d){let c=d==='総務課'?'p-purple':d==='キャリアセンター'?'p-green':'p-blue';return `<span class="pill ${c}">${d||''}</span>`} function statusPill(s){let c=s==='完了'?'p-green':s==='対応中'?'p-yellow':'p-red';return `<span class="pill ${c}">${s||'未対応'}</span>`} function priorityPill(p){return p==='urgent'||p==='high'?'<span class="pill p-red">急ぎ</span>':'<span class="pill p-blue">通常</span>'}
+async function updateStatus(id,status){if(!supa){requests=requests.map(r=>String(r.id)===String(id)?{...r,status}:r);localStorage.setItem('sola_v3_requests',JSON.stringify(requests));renderAdmin();return;} const {error}=await supa.from('requests').update({status}).eq('id',id); if(error)alert(error.message); else loadRequests();}
+function setCallNumber(){const n=val('callNo')||'---';localStorage.setItem('sola_call_no',n);document.getElementById('callScreen').textContent=n;} function clearCallNumber(){document.getElementById('callNo').value='';setCallNumber();}
+function exportCSV(){const headers=['受付番号','created_at','department','category','student_name','student_no','course','nationality','phone','email','preferred_date','preferred_time','priority','status','extra1','extra2','message'];const csv=[headers.join(',')].concat(requests.map(r=>headers.map(h=>'"'+String(r[h]??'').replaceAll('"','""')+'"').join(','))).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sola_support_requests.csv';a.click();}
+init();setInterval(()=>{document.getElementById('callScreen').textContent=localStorage.getItem('sola_call_no')||'---'},1000);
+</script>
+</body>
+</html>
